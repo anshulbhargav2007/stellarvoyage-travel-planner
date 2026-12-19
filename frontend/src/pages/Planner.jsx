@@ -426,16 +426,93 @@ const Planner = () => {
     }
   };
 
+  const buildFallbackItinerary = ({ destination, duration, budget }) => {
+    const dest = destination?.trim() || 'Your Destination';
+    const daysCount = Math.max(1, Number(duration) || 1);
+    const estimatedBudget = Number(budget) || 15000;
+    const dLower = dest.toLowerCase();
+    const destLibrary = {
+      manali: [
+        { title: "Solang Valley Adventure", desc: "Enjoy breathtaking views and adventure sports.", loc: "Solang Valley, Manali", q: "Solang+Valley" },
+        { title: "Hadimba Devi Temple", desc: "Ancient cave temple surrounded by cedar forest.", loc: "Hadimba Temple, Manali", q: "Hadimba+Temple" },
+        { title: "Rohtang Pass Excursion", desc: "High mountain pass with spectacular snow views.", loc: "Rohtang Pass, Manali", q: "Rohtang+Pass" },
+        { title: "Mall Road Stroll", desc: "Shopping and dining in the heart of the town.", loc: "Mall Road, Manali", q: "Mall+Road,+Manali" }
+      ],
+      goa: [
+        { title: "Baga Beach", desc: "Popular beach known for water sports and nightlife.", loc: "Baga Beach, Goa", q: "Baga+Beach" },
+        { title: "Basilica of Bom Jesus", desc: "Historic church and UNESCO World Heritage site.", loc: "Old Goa", q: "Basilica+of+Bom+Jesus" },
+        { title: "Fort Aguada", desc: "17th-century Portuguese fort overlooking the ocean.", loc: "Fort Aguada, Goa", q: "Fort+Aguada" },
+        { title: "Anjuna Flea Market", desc: "Famous market for souvenirs and local crafts.", loc: "Anjuna, Goa", q: "Anjuna+Flea+Market" }
+      ],
+      delhi: [
+        { title: "India Gate", desc: "Iconic war memorial arch.", loc: "Rajpath, New Delhi", q: "India+Gate" },
+        { title: "Red Fort", desc: "Historic fort complex from the Mughal era.", loc: "Chandni Chowk, Delhi", q: "Red+Fort" },
+        { title: "Qutub Minar", desc: "Tallest brick minaret in the world.", loc: "Mehrauli, New Delhi", q: "Qutub+Minar" },
+        { title: "Humayun's Tomb", desc: "Stunning garden tomb of the Mughal Emperor.", loc: "Nizamuddin, New Delhi", q: "Humayun+Tomb" }
+      ]
+    };
+    const knownPlaces = dLower.includes('manali')
+      ? destLibrary.manali
+      : dLower.includes('goa')
+      ? destLibrary.goa
+      : dLower.includes('delhi')
+      ? destLibrary.delhi
+      : null;
+
+    const now = Date.now();
+    return {
+      id: `trip-${now}`,
+      title: `Trip to ${dest}`,
+      destination: dest,
+      duration: daysCount,
+      budgetLevel: "moderate",
+      estimatedBudget,
+      days: Array.from({ length: daysCount }).map((_, i) => ({
+        id: `day-${i + 1}-${now}`,
+        dayNumber: i + 1,
+        theme: `Day ${i + 1} in ${dest}`,
+        location: dest,
+        activities: [
+          {
+            id: `act-1-${i}-${now}`,
+            title: knownPlaces ? knownPlaces[i % knownPlaces.length].title : `Explore Central ${dest}`,
+            description: knownPlaces ? knownPlaces[i % knownPlaces.length].desc : `Visit the main attractions and historical landmarks in ${dest}.`,
+            time: "Morning",
+            icon: "explore",
+            location: knownPlaces ? knownPlaces[i % knownPlaces.length].loc : `Central ${dest}`,
+            mapsLink: `https://www.google.com/maps/search/?api=1&query=${knownPlaces ? knownPlaces[i % knownPlaces.length].q : encodeURIComponent(`${dest} central area`)}`,
+            estimatedCost: Math.floor((estimatedBudget / daysCount) * 0.3)
+          },
+          {
+            id: `act-2-${i}-${now}`,
+            title: knownPlaces ? knownPlaces[(i + 1) % knownPlaces.length].title : `Local Cuisine Dining`,
+            description: knownPlaces ? knownPlaces[(i + 1) % knownPlaces.length].desc : `Experience the authentic local flavors of ${dest}.`,
+            time: "Afternoon",
+            icon: "restaurant",
+            location: knownPlaces ? knownPlaces[(i + 1) % knownPlaces.length].loc : `Downtown ${dest}`,
+            mapsLink: `https://www.google.com/maps/search/?api=1&query=${knownPlaces ? knownPlaces[(i + 1) % knownPlaces.length].q : encodeURIComponent(`${dest} restaurants`)}`,
+            estimatedCost: Math.floor((estimatedBudget / daysCount) * 0.4)
+          }
+        ]
+      }))
+    };
+  };
+
   const handleSubmit = async () => {
     setIsLoading(true);
     setError('');
     try {
+      const apiUrl = import.meta.env.VITE_API_BASE_URL;
+      if (!apiUrl) {
+        navigate('/itinerary/new', { state: { itinerary: buildFallbackItinerary(formData), isGuest: !token } });
+        return;
+      }
+
       const headers = { 'Content-Type': 'application/json' };
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      
-      const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+
       const response = await fetch(`${apiUrl}/ai/itinerary`, {
         method: 'POST',
         headers,
@@ -449,7 +526,7 @@ const Planner = () => {
       }
     } catch (error) {
       console.error(error);
-      setError("A network error occurred. Please try again.");
+      navigate('/itinerary/new', { state: { itinerary: buildFallbackItinerary(formData), isGuest: !token } });
     } finally {
       setIsLoading(false);
     }
